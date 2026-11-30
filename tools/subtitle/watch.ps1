@@ -2,6 +2,7 @@
 # 하는 일: 구글 드라이브 「자막자동\요청.txt」의 줄을 읽어, 형식이 맞는 줄만 yt-dlp로 처리.
 #   sub  영상ID                     -> 한국어 자막
 #   clip 영상ID 01:44-02:33 이름    -> 그 구간만 mp4 클립 (이름이 _hd로 끝나면 1080p)
+#   full 영상ID                     -> 원본 전체 1080p, 9MB 이하 조각(full_ID_000.mp4 ...) + 목록 full_ID_목록.txt
 # 다른 명령은 절대 실행하지 않음 (영상ID·시간·이름은 정해진 글자만 허용).
 $ErrorActionPreference = 'Continue'
 $errLog = Join-Path $env:USERPROFILE 'yt-sub\error.txt'
@@ -55,6 +56,7 @@ function Make-Txt($vtt, $id, $title) {
 
 foreach ($raw in (Get-Content $req -Encoding UTF8)) {
   $line = $raw.Trim()
+  Set-Content -Path (Join-Path $box 'PC_마지막확인.txt') -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $line) -Encoding UTF8
   if ($line -eq '' -or $line.StartsWith('#') -or $done.ContainsKey($line)) { continue }
   $ok = $false
   if ($line -match "^sub\s+$RxVid$") {
@@ -84,6 +86,38 @@ foreach ($raw in (Get-Content $req -Encoding UTF8)) {
       -o "$clipDir\$name.%(ext)s" "https://www.youtube.com/watch?v=$id" 2>$null | Out-Null
     if (Test-Path $outFile) { Copy-Item -Force $outFile "$res\$name.mp4"; Log "클립 완료 $name ($id $a-$b)"; $ok = $true }
     else { Log "클립 실패 $name ($id $a-$b)"; $ok = $true }
+  }
+  elseif ($line -match "^full\s+$RxVid$") {  # full9mb
+    $id = $Matches[1]
+    $listName = "full_$($id)_목록.txt"
+    if (Test-Path (Join-Path $res $listName)) { continue }
+    $fdir = Join-Path $src 'full'; $pdir = Join-Path $fdir $id
+    New-Item -ItemType Directory -Force $fdir, $pdir | Out-Null
+    $orig = Join-Path $fdir "$id.mp4"
+    if (-not (Test-Path $orig)) {
+      & yt-dlp -q --no-warnings -f "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]/b" `
+        --merge-output-format mp4 -o "$fdir\$id.%(ext)s" "https://www.youtube.com/watch?v=$id" 2>$null | Out-Null
+    }
+    if (-not (Test-Path $orig)) { Log "원본 실패 $id"; $ok = $true }
+    else {
+      $seg = 30; $good = $false
+      for ($try = 0; $try -lt 4 -and -not $good; $try++) {
+        Get-ChildItem -Path $pdir -Filter '*.mp4' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        & ffmpeg -hide_banner -loglevel error -y -i $orig -c:v libx264 -crf 26 -preset veryfast -maxrate 1500k -bufsize 3000k `
+          -force_key_frames "expr:gte(t,n_forced*$seg)" -c:a aac -b:a 128k -f segment -segment_time $seg -reset_timestamps 1 `
+          (Join-Path $pdir "full_$($id)_%03d.mp4") 2>$null | Out-Null
+        $parts = @(Get-ChildItem -Path $pdir -Filter '*.mp4' | Sort-Object Name)
+        $good = ($parts.Count -gt 0) -and -not ($parts | Where-Object { $_.Length -gt 9MB })
+        if (-not $good) { $seg = [int]($seg / 2) }
+      }
+      if ($good) {
+        $names = New-Object System.Collections.Generic.List[string]
+        foreach ($f in $parts) { Copy-Item -Force $f.FullName (Join-Path $res $f.Name); $names.Add("$($f.Name)  $([math]::Round($f.Length/1MB,1))MB") }
+        $names.Insert(0, "[원본 전체] https://youtu.be/$id  조각 $($parts.Count)개, 조각당 $($seg)초")
+        Set-Content -Path (Join-Path $res $listName) -Value ($names -join "`r`n") -Encoding UTF8
+        Log "원본 완료 $id (조각 $($parts.Count)개)"; $ok = $true
+      } else { Log "원본 조각 실패 $id"; $ok = $true }
+    }
   }
   else { Log "형식이 안 맞아 건너뜀: $line"; $ok = $true }
   if ($ok) { Add-Content -Path $doneFile -Value $line -Encoding UTF8; $done[$line] = 1 }
