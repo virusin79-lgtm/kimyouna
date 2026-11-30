@@ -1,7 +1,7 @@
 ﻿# 자막자동 감시 스크립트 (5분마다 작업 스케줄러가 실행)
 # 하는 일: 구글 드라이브 「자막자동\요청.txt」의 줄을 읽어, 형식이 맞는 줄만 yt-dlp로 처리.
 #   sub  영상ID                     -> 한국어 자막
-#   clip 영상ID 01:44-02:33 이름    -> 그 구간만 mp4 클립
+#   clip 영상ID 01:44-02:33 이름    -> 그 구간만 mp4 클립 (이름이 _hd로 끝나면 1080p)
 # 다른 명령은 절대 실행하지 않음 (영상ID·시간·이름은 정해진 글자만 허용).
 $ErrorActionPreference = 'Continue'
 $errLog = Join-Path $env:USERPROFILE 'yt-sub\error.txt'
@@ -78,7 +78,8 @@ foreach ($raw in (Get-Content $req -Encoding UTF8)) {
     $id = $Matches[1]; $a = $Matches[2]; $b = $Matches[3]; $name = $Matches[4]
     $outFile = Join-Path $clipDir "$name.mp4"
     Remove-Item -Force $outFile -ErrorAction SilentlyContinue
-    & yt-dlp -q --no-warnings -f 'bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/b' `
+    $h = 720; if ($name -match '_hd$') { $h = 1080 }  # hd1080
+    & yt-dlp -q --no-warnings -f "bv*[height<=$h][ext=mp4]+ba[ext=m4a]/b[height<=$h]/b" `
       --download-sections "*$a-$b" --force-keyframes-at-cuts --merge-output-format mp4 `
       -o "$clipDir\$name.%(ext)s" "https://www.youtube.com/watch?v=$id" 2>$null | Out-Null
     if (Test-Path $outFile) { Copy-Item -Force $outFile "$res\$name.mp4"; Log "클립 완료 $name ($id $a-$b)"; $ok = $true }
