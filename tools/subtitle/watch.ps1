@@ -2,6 +2,7 @@
 # 하는 일: 구글 드라이브 「자막자동\요청.txt」의 줄을 읽어, 형식이 맞는 줄만 yt-dlp로 처리.
 #   sub  영상ID                     -> 한국어 자막
 #   clip 영상ID 01:44-02:33 이름    -> 그 구간만 mp4 클립 (이름이 _hd로 끝나면 1080p)
+#   desc 영상ID                     -> 설명란(ID_설명.txt)
 #   full 영상ID                     -> 원본 전체 1080p, 9MB 이하 조각(full_ID_000.mp4 ...) + 목록 full_ID_목록.txt
 # 다른 명령은 절대 실행하지 않음 (영상ID·시간·이름은 정해진 글자만 허용).
 $ErrorActionPreference = 'Continue'
@@ -86,6 +87,16 @@ foreach ($raw in (Get-Content $req -Encoding UTF8)) {
       -o "$clipDir\$name.%(ext)s" "https://www.youtube.com/watch?v=$id" 2>$null | Out-Null
     if (Test-Path $outFile) { Copy-Item -Force $outFile "$res\$name.mp4"; Log "클립 완료 $name ($id $a-$b)"; $ok = $true }
     else { Log "클립 실패 $name ($id $a-$b)"; $ok = $true }
+  }
+  elseif ($line -match "^desc\s+$RxVid$") {  # desc1
+    $id = $Matches[1]
+    if (Test-Path (Join-Path $res "$($id)_설명.txt")) { continue }
+    Remove-Item -Force "$subDir\$id.desc.txt" -ErrorAction SilentlyContinue
+    & yt-dlp --skip-download -q --no-warnings --print-to-file '%(title)s' "$subDir\$id.desc.txt" --print-to-file '%(description)s' "$subDir\$id.desc.txt" --no-simulate `
+      -o '%(id)s' "https://www.youtube.com/watch?v=$id" 2>$null | Out-Null
+    if (Test-Path "$subDir\$id.desc.txt") { Copy-Item -Force "$subDir\$id.desc.txt" (Join-Path $res "$($id)_설명.txt"); Log "설명 완료 $id" }
+    else { Log "설명 실패 $id" }
+    $ok = $true
   }
   elseif ($line -match "^full\s+$RxVid$") {  # full9mb
     $id = $Matches[1]
