@@ -34,8 +34,8 @@ DEFAULT_VOICE = "cgSgspJ2msm6clMCkdW9"
 # language_code 를 받는 모델 (multilingual_v2 / flash 는 무시하거나 거부함)
 LANG_MODELS = ("eleven_v3", "eleven_v4")
 CHUNK_CHARS = 2000
-# 채널 기본 속도(2026-12-16 사용자: 예전 선희 때처럼 빠르게 1.5배, 쉼은 짧게).
-DEFAULT_SPEED = 1.5
+# 채널 기본 속도(2026-12-16 사용자: 1.3배보다 아주 조금 빠르게 → 1.35배, 쉼은 짧게).
+DEFAULT_SPEED = 1.35
 DEFAULT_MAX_PAUSE = 0.12
 ENGINE_MAX_SPEED = 1.2  # ElevenLabs 가 받는 최대 속도. 나머지는 ffmpeg atempo 로 올림
 # eleven_v3 는 voice_settings.speed 를 무시함(2026-12-16 실측) → 속도는 전부 ffmpeg 로
@@ -188,7 +188,7 @@ def main():
                     help="eleven_v3(기본) / eleven_multilingual_v2 / eleven_v4 / eleven_flash_v2_5")
     ap.add_argument("--format", default="mp3_44100_128", help="output_format")
     ap.add_argument("--speed", type=float, default=DEFAULT_SPEED,
-                    help="최종 속도 0.7~2.0 (기본 1.5). 1.2 넘는 부분은 ffmpeg 로 빠르게 함")
+                    help="최종 속도 0.7~2.0 (기본 1.35). 1.2 넘는 부분은 ffmpeg 로 빠르게 함")
     ap.add_argument("--max-pause", type=float, default=DEFAULT_MAX_PAUSE,
                     help="문장 사이 쉼 최대 초 (기본 0.12, 0이면 그대로)")
     ap.add_argument("--stability", type=float, default=0.5)
