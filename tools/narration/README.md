@@ -24,7 +24,7 @@ Windows 에서는 대본 .txt 파일을 `내레이션만들기.bat` 위로 끌�
 |---|---|---|
 | `--voice` | `ELEVENLABS_VOICE_ID` 또는 Jessica(채널 기본) | 목소리 ID |
 | `--model` | `eleven_v3` (무료 요금제에서도 가장 자연스러움) | `eleven_multilingual_v2` 도 가능. `eleven_v3`, `eleven_v4` 는 한국어 `language_code=ko` 를 함께 보냄 |
-| `--speed` | 1.35 (채널 기본) | 최종 속도 0.7~2.0. ElevenLabs는 1.2배까지라 넘는 부분은 ffmpeg로 빠르게 함 |
+| `--speed` | 1.4 (채널 기본) | 최종 속도 0.7~2.0. ElevenLabs는 1.2배까지라 넘는 부분은 ffmpeg로 빠르게 함 |
 | `--max-pause` | 0.12 | 문장 사이 쉼 최대 초. 0이면 줄이지 않음 (ffmpeg 필요) |
 | `--stability` / `--similarity` / `--style` | 0.5 / 0.75 / 0 | 목소리 설정 |
 | `--format` | `mp3_44100_128` | 출력 형식 |
