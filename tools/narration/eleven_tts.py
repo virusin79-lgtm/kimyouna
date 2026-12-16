@@ -28,9 +28,9 @@ import urllib.error
 import urllib.request
 
 API = os.environ.get("ELEVENLABS_API_BASE", "https://api.elevenlabs.io/v1")
-DEFAULT_MODEL = "eleven_multilingual_v2"
-# ElevenLabs 기본 제공 여성 목소리(Sarah). --voice 또는 ELEVENLABS_VOICE_ID 로 바꿀 수 있습니다.
-DEFAULT_VOICE = "EXAVITQu4vr4xnSDxMaL"
+DEFAULT_MODEL = "eleven_v3"
+# 채널 기본 목소리: Jessica(밝고 발랄한 여성, 2026-12-16 사용자 선택). --voice 또는 ELEVENLABS_VOICE_ID 로 바꿀 수 있습니다.
+DEFAULT_VOICE = "cgSgspJ2msm6clMCkdW9"
 # language_code 를 받는 모델 (multilingual_v2 / flash 는 무시하거나 거부함)
 LANG_MODELS = ("eleven_v3", "eleven_v4")
 CHUNK_CHARS = 2000
@@ -153,7 +153,7 @@ def main():
     ap.add_argument("-o", "--out", default="narration.mp3", help="저장할 mp3 경로")
     ap.add_argument("--voice", default=os.environ.get("ELEVENLABS_VOICE_ID", DEFAULT_VOICE))
     ap.add_argument("--model", default=os.environ.get("ELEVENLABS_MODEL", DEFAULT_MODEL),
-                    help="eleven_multilingual_v2(기본) / eleven_v3 / eleven_v4 / eleven_flash_v2_5")
+                    help="eleven_v3(기본) / eleven_multilingual_v2 / eleven_v4 / eleven_flash_v2_5")
     ap.add_argument("--format", default="mp3_44100_128", help="output_format")
     ap.add_argument("--speed", type=float, default=1.0, help="0.7~1.2, 쇼츠는 1.1 추천")
     ap.add_argument("--stability", type=float, default=0.5)
