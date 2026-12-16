@@ -10,5 +10,6 @@ if "%ELEVENLABS_API_KEY%"=="" (
   pause
   exit /b 1
 )
-python "%~dp0eleven_tts.py" "%~1" -o "%~dpn1.mp3" --speed 1.1
+set "PATH=%USERPROFILE%\yt-sub;%PATH%"
+python "%~dp0eleven_tts.py" "%~1" -o "%~dpn1.mp3"
 pause

@@ -34,6 +34,12 @@ DEFAULT_VOICE = "cgSgspJ2msm6clMCkdW9"
 # language_code 를 받는 모델 (multilingual_v2 / flash 는 무시하거나 거부함)
 LANG_MODELS = ("eleven_v3", "eleven_v4")
 CHUNK_CHARS = 2000
+# 채널 기본 속도(2026-12-16 사용자: 예전 선희 때처럼 빠르게 1.5배, 쉼은 짧게).
+DEFAULT_SPEED = 1.5
+DEFAULT_MAX_PAUSE = 0.12
+ENGINE_MAX_SPEED = 1.2  # ElevenLabs 가 받는 최대 속도. 나머지는 ffmpeg atempo 로 올림
+# eleven_v3 는 voice_settings.speed 를 무시함(2026-12-16 실측) → 속도는 전부 ffmpeg 로
+NO_SPEED_MODELS = ("eleven_v3",)
 
 
 def headers(json_body=True):
@@ -102,7 +108,7 @@ def build_body(text, args, prev_text=None, next_text=None):
             "similarity_boost": args.similarity,
             "style": args.style,
             "use_speaker_boost": True,
-            "speed": args.speed,
+            "speed": engine_speed(args.speed, args.model),
         },
     }
     if args.model.startswith(LANG_MODELS):
@@ -114,6 +120,32 @@ def build_body(text, args, prev_text=None, next_text=None):
     if next_text:
         body["next_text"] = next_text[:500]
     return body
+
+
+def engine_speed(speed, model=""):
+    if model.startswith(NO_SPEED_MODELS):
+        return 1.0
+    return max(0.7, min(ENGINE_MAX_SPEED, speed))
+
+
+def post_process(path, speed, max_pause, model=""):
+    """ElevenLabs 상한(1.2배)을 넘는 속도와 문장 사이 쉼 줄이기를 ffmpeg 로 처리합니다."""
+    tempo = speed / engine_speed(speed, model)
+    filters = []
+    if max_pause and max_pause > 0:
+        filters.append("silenceremove=stop_periods=-1:stop_duration=%.2f:stop_threshold=-40dB" % max_pause)
+    if abs(tempo - 1.0) > 0.01:
+        filters.append("atempo=%.4f" % tempo)
+    if not filters:
+        return
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        print("주의: ffmpeg 가 없어 %.2f배까지만 빨라지고 쉼 줄이기를 건너뜁니다" % engine_speed(speed, model))
+        return
+    tmp = path + ".tmp.mp3"
+    subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", path, "-af", ",".join(filters),
+                    "-c:a", "libmp3lame", "-b:a", "128k", tmp], check=True)
+    os.replace(tmp, path)
 
 
 def join_mp3(parts, out):
@@ -155,7 +187,10 @@ def main():
     ap.add_argument("--model", default=os.environ.get("ELEVENLABS_MODEL", DEFAULT_MODEL),
                     help="eleven_v3(기본) / eleven_multilingual_v2 / eleven_v4 / eleven_flash_v2_5")
     ap.add_argument("--format", default="mp3_44100_128", help="output_format")
-    ap.add_argument("--speed", type=float, default=1.0, help="0.7~1.2, 쇼츠는 1.1 추천")
+    ap.add_argument("--speed", type=float, default=DEFAULT_SPEED,
+                    help="최종 속도 0.7~2.0 (기본 1.5). 1.2 넘는 부분은 ffmpeg 로 빠르게 함")
+    ap.add_argument("--max-pause", type=float, default=DEFAULT_MAX_PAUSE,
+                    help="문장 사이 쉼 최대 초 (기본 0.12, 0이면 그대로)")
     ap.add_argument("--stability", type=float, default=0.5)
     ap.add_argument("--similarity", type=float, default=0.75)
     ap.add_argument("--style", type=float, default=0.0)
@@ -179,7 +214,7 @@ def main():
     chunks = split_text(text)
     if not chunks:
         sys.exit("대본이 비어 있습니다")
-    print(f"{len(text)}자 → {len(chunks)}조각, 모델 {args.model}, 목소리 {args.voice}")
+    print(f"{len(text)}자 → {len(chunks)}조각, 모델 {args.model}, 목소리 {args.voice}, 속도 {args.speed}배")
     if args.dry_run:
         for i, c in enumerate(chunks, 1):
             print(f"--- {i} ({len(c)}자)\n{c}")
@@ -200,6 +235,7 @@ def main():
             print(f"  {i + 1}/{len(chunks)} 완료 ({len(audio) // 1024} KB)")
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
         join_mp3(parts, args.out)
+        post_process(args.out, args.speed, args.max_pause, args.model)
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
     print(f"저장: {args.out}")
