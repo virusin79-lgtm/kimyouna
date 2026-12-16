@@ -3,9 +3,9 @@
 
 하는 일 (순서대로):
   1. 앞뒤 빈 소리 자르기
-  2. 웅웅거리는 저음·바람 소리 줄이기 + 배경 잡음(에어컨, 냉장고 소리 등) 줄이기
-  3. 문장 사이 쉼을 최대 0.12초로 줄이기 (채널 기본)
-  4. 1.4배 빠르게 (목소리 높이는 그대로)
+  2. 웅웅거리는 저음·바람 소리 줄이기 + 배경 잡음 약하게 줄이기 (숨소리는 남김)
+  3. 숨소리도 없는 빈 쉼만 최대 0.12초로 줄이기
+  4. 1.2배 빠르게 (목소리 높이는 그대로) + 가벼운 소리 보정
   5. 소리 크기를 쇼츠 기준(-15 LUFS)으로 맞추기
   6. (선택) 배경음악을 아주 작게(-32 LUFS) 깔기
 
@@ -26,8 +26,8 @@ import shutil
 import subprocess
 import sys
 
-# 채널 기본값 (eleven_tts.py 와 같게: 2026-12-16 사용자 선택)
-DEFAULT_SPEED = 1.4
+# 채널 기본값 (2026-12-16 사용자 확정: 원래 음높이, 1.2배, 숨소리 살리기, 가벼운 보정)
+DEFAULT_SPEED = 1.2
 DEFAULT_MAX_PAUSE = 0.12
 VOICE_LUFS = -15.0
 BGM_LUFS = -32.0
@@ -86,6 +86,11 @@ def cleanup_filters(args):
         f += atempo_chain(args.speed / r)
     else:
         f += atempo_chain(args.speed)
+    if not args.no_polish:
+        # 가벼운 보정: 답답한 저음 조금 줄이고, 또렷함·맑은 고음 살짝, 소리 크기 고르게
+        f += ["equalizer=f=250:t=q:w=1:g=-1.5", "equalizer=f=3500:t=q:w=1.5:g=1.5",
+              "highshelf=f=10000:g=2",
+              "acompressor=threshold=-22dB:ratio=2:attack=10:release=150:makeup=1"]
     return f
 
 
@@ -120,15 +125,16 @@ def main():
     p = argparse.ArgumentParser(description="직접 녹음한 내 목소리를 쇼츠 내레이션으로 다듬기")
     p.add_argument("input", help="녹음 파일 (m4a, mp3, wav, mp4 …)")
     p.add_argument("-o", "--output", help="저장할 mp3 (기본: 원본이름_내레이션.mp3)")
-    p.add_argument("--speed", type=float, default=DEFAULT_SPEED, help="빠르기 (기본 1.4배, 1이면 그대로)")
+    p.add_argument("--speed", type=float, default=DEFAULT_SPEED, help="빠르기 (기본 1.2배, 1이면 그대로)")
     p.add_argument("--max-pause", type=float, default=DEFAULT_MAX_PAUSE,
                    help="문장 사이 쉼 최대 초 (기본 0.12, 0이면 줄이지 않음)")
     p.add_argument("--pitch", type=float, default=0,
                    help="목소리 음높이를 반음 단위로 올리기/내리기 (예: 2 = 반음 두 개 높게, 기본 0)")
-    p.add_argument("--denoise", type=int, default=12,
-                   help="잡음 줄이기 세기 0~30 (기본 12, 0이면 끔. 너무 세면 목소리가 뭉개짐)")
-    p.add_argument("--threshold", type=int, default=-45,
-                   help="이 크기(dB)보다 작으면 '빈 소리'로 봄 (기본 -45. 말끝이 잘리면 -50)")
+    p.add_argument("--no-polish", action="store_true", help="가벼운 소리 보정(EQ·컴프레서) 끄기")
+    p.add_argument("--denoise", type=int, default=6,
+                   help="잡음 줄이기 세기 0~30 (기본 6 = 숨소리·목소리 결 살림, 0이면 끔. 너무 세면 목소리가 뭉개짐)")
+    p.add_argument("--threshold", type=int, default=-58,
+                   help="이 크기(dB)보다 작으면 '빈 소리'로 봄 (기본 -58 = 숨소리는 남김. 숨소리까지 지우려면 -45)")
     p.add_argument("--loudness", type=float, default=VOICE_LUFS, help="목소리 크기 LUFS (기본 -15)")
     p.add_argument("--bgm", help="밑에 깔 배경음악 파일 (선택)")
     p.add_argument("--bgm-loudness", type=float, default=BGM_LUFS, help="배경음악 크기 LUFS (기본 -32)")
