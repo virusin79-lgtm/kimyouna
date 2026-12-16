@@ -79,7 +79,13 @@ def cleanup_filters(args):
     f += ["areverse",
           "silenceremove=start_periods=1:start_duration=0.05:start_threshold=%ddB" % args.threshold,
           "areverse"]
-    f += atempo_chain(args.speed)
+    if args.pitch:
+        # 음높이만 올리기/내리기: 재생 속도를 바꿔 음을 옮긴 뒤 atempo 로 길이를 되돌림
+        r = 2 ** (args.pitch / 12.0)
+        f += ["asetrate=%d" % round(48000 * r), "aresample=48000"]
+        f += atempo_chain(args.speed / r)
+    else:
+        f += atempo_chain(args.speed)
     return f
 
 
@@ -117,6 +123,8 @@ def main():
     p.add_argument("--speed", type=float, default=DEFAULT_SPEED, help="빠르기 (기본 1.4배, 1이면 그대로)")
     p.add_argument("--max-pause", type=float, default=DEFAULT_MAX_PAUSE,
                    help="문장 사이 쉼 최대 초 (기본 0.12, 0이면 줄이지 않음)")
+    p.add_argument("--pitch", type=float, default=0,
+                   help="목소리 음높이를 반음 단위로 올리기/내리기 (예: 2 = 반음 두 개 높게, 기본 0)")
     p.add_argument("--denoise", type=int, default=12,
                    help="잡음 줄이기 세기 0~30 (기본 12, 0이면 끔. 너무 세면 목소리가 뭉개짐)")
     p.add_argument("--threshold", type=int, default=-45,
